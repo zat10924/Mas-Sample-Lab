@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { SmartSelect } from '../../components/SmartSelect'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Icon } from '../../components/Icon'
@@ -147,11 +148,10 @@ export default function KnowledgeSearch({ initialQuery = '', compact = false, on
             </button>
           ))}
           {!compact && cats.data && (
-            <select className="input !w-auto !py-1 text-xs" value={category ?? ''} aria-label="الباب"
-              onChange={(e) => setCategory(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">كل الأبواب</option>
-              {cats.data.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
-            </select>
+            <SmartSelect compact ariaLabel="الباب" title="اختر الباب" placeholder="كل الأبواب" clearLabel="كل الأبواب"
+              searchable recentKey="kb-category" value={category === null ? '' : String(category)}
+              options={cats.data.map((c) => ({ value: String(c.id), label: c.name_ar }))}
+              onChange={(v) => setCategory(v ? Number(v) : null)} />
           )}
         </div>
       )}
