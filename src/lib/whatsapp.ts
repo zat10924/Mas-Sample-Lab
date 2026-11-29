@@ -3,11 +3,12 @@ import { supabase } from './supabase'
 import { describeResultCode } from './codes'
 import type { SampleComponent, SampleDetail } from '../types/db'
 import { formatComponent } from './units'
+import { kindLabel } from './sampleKind'
 
 /** نص رسالة العينة للمشاركة اليدوية */
 export function buildSampleMessage(s: SampleDetail, finalCode: string | null, url: string, components: SampleComponent[] = []): string {
   const lines = [
-    `🏺 عينة ${s.code}`,
+    `🏺 عينة ${s.code} · ${kindLabel(s)}`,
     s.recipe ? `التركيبة: ${s.recipe.name} (${s.recipe.code})` : null,
     components.length > 0 ? `المكونات:\n${components.map((c) => `• ${c.material}: ${formatComponent(c.amount, c.unit, s.batch_kg)}`).join('\n')}` : null,
     s.firing_temp ? `الحرق: ${s.firing_temp}°م` : null,

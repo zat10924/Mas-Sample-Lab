@@ -53,7 +53,7 @@ export function parseQuickEntry(raw: string): QuickEntry | null {
 }
 
 /** رابط نموذج عينة جديدة معبّأ مسبقًا */
-export function sampleFormUrl(p: { from?: string | null; recipeId?: string | null; kg?: number | string | null; temp?: number | string | null; method?: string | null; body?: string | null }): string {
+export function sampleFormUrl(p: { from?: string | null; recipeId?: string | null; kg?: number | string | null; temp?: number | string | null; method?: string | null; body?: string | null; kind?: string | null; base?: string | null; otherKind?: string | null }): string {
   const q = new URLSearchParams()
   if (p.from) q.set('from', p.from)
   if (p.recipeId) q.set('recipe', p.recipeId)
@@ -61,6 +61,9 @@ export function sampleFormUrl(p: { from?: string | null; recipeId?: string | nul
   if (p.temp != null && p.temp !== '') q.set('temp', String(p.temp))
   if (p.method) q.set('method', p.method)
   if (p.body) q.set('body', p.body)
+  if (p.kind) q.set('kind', p.kind)
+  if (p.base) q.set('base', p.base)
+  if (p.otherKind) q.set('okind', p.otherKind)
   const qs = q.toString()
   return `/samples/new${qs ? `?${qs}` : ''}`
 }
