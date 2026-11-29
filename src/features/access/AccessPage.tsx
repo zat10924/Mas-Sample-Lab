@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { SmartSelect } from '../../components/SmartSelect'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -79,16 +80,18 @@ export default function AccessPage() {
                   أنت · {LEVEL_AR[u.level ?? 'none']}
                 </span>
               ) : (
-                <select
-                  className="rounded-lg border border-line bg-surface px-2 py-1.5 text-sm text-ink"
+                <SmartSelect
+                  compact
+                  ariaLabel={`مستوى وصول ${u.full_name}`}
                   value={u.level ?? 'none'}
                   disabled={change.isPending}
-                  onChange={(e) => change.mutate({ id: u.id, level: e.target.value })}
-                >
-                  <option value="none">بدون وصول</option>
-                  <option value="view">عرض فقط</option>
-                  <option value="edit">تعديل</option>
-                </select>
+                  options={[
+                    { value: 'none', label: 'بدون وصول', icon: 'lock' },
+                    { value: 'view', label: 'عرض فقط', icon: 'eye' },
+                    { value: 'edit', label: 'تعديل', icon: 'pencil' },
+                  ]}
+                  onChange={(v) => change.mutate({ id: u.id, level: v })}
+                />
               )}
             </div>
           )
