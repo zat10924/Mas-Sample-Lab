@@ -1,4 +1,6 @@
 import CompareSlider from '../../components/CompareSlider'
+import { SmartSelect } from '../../components/SmartSelect'
+import { kindLabel } from '../../lib/sampleKind'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listRecipes, getRecipe } from '../recipes/api'
@@ -47,14 +49,16 @@ function Picker({
   return (
     <div className="min-w-0">
       <label className="label">{label}</label>
-      <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">اختر...</option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <SmartSelect
+        ariaLabel={label}
+        title={label}
+        placeholder="اختر..."
+        clearLabel="اختر..."
+        searchable
+        value={value}
+        options={options.map((o) => ({ value: o.id, label: o.label }))}
+        onChange={onChange}
+      />
     </div>
   )
 }
@@ -168,6 +172,7 @@ function SampleCompare({ a, b }: { a: SampleDetail; b: SampleDetail }) {
 
   const rows: { label: string; x: string; y: string }[] = [
     { label: 'التركيبة', x: a.recipe ? `${a.recipe.name} (${a.recipe.code})` : '—', y: b.recipe ? `${b.recipe.name} (${b.recipe.code})` : '—' },
+    { label: 'نوع العينة', x: kindLabel(a), y: kindLabel(b) },
     { label: 'البدن', x: a.body_type ?? '—', y: b.body_type ?? '—' },
     { label: 'الكمية (كجم)', x: String(a.batch_kg), y: String(b.batch_kg) },
     { label: 'حرارة الحرق', x: a.firing_temp ? `${a.firing_temp}°م` : '—', y: b.firing_temp ? `${b.firing_temp}°م` : '—' },
