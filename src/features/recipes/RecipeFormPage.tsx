@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { SmartSelect } from '../../components/SmartSelect'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRecipe, listRecipes, saveRecipe, type IngredientInput } from './api'
@@ -313,17 +314,12 @@ export default function RecipeFormPage() {
 
         <div className="grid grid-cols-2 gap-3">
           <Field icon="palette" label="النوع">
-            <select
-              className="input"
+            <SmartSelect
+              ariaLabel="نوع التركيبة"
               value={type}
-              onChange={(e) => onTypeChange(e.target.value as RecipeType)}
-            >
-              {TYPE_OPTIONS.map((t) => (
-                <option key={t} value={t}>
-                  {RECIPE_TYPE_LABELS[t]}
-                </option>
-              ))}
-            </select>
+              options={TYPE_OPTIONS.map((t) => ({ value: t, label: RECIPE_TYPE_LABELS[t] }))}
+              onChange={(v) => onTypeChange(v as RecipeType)}
+            />
           </Field>
           <Field icon="hash" label="الكود">
             <input
@@ -347,14 +343,15 @@ export default function RecipeFormPage() {
               : 'نسبة مئوية من وزن الجليز'
           }
         >
-          <select
-            className="input"
+          <SmartSelect
+            ariaLabel="أساس الكميات"
             value={basis}
-            onChange={(e) => onBasisChange(e.target.value as RecipeBasis)}
-          >
-            <option value="per_kg">جرام لكل 1 كجم جليز</option>
-            <option value="percent">نسبة مئوية %</option>
-          </select>
+            options={[
+              { value: 'per_kg', label: 'جرام لكل 1 كجم جليز', hint: 'الكمية بالجرام على كل كيلو' },
+              { value: 'percent', label: 'نسبة مئوية %', hint: 'نسبة من وزن الجليز' },
+            ]}
+            onChange={(v) => onBasisChange(v as RecipeBasis)}
+          />
         </Field>
 
         <div className="grid grid-cols-2 gap-3">

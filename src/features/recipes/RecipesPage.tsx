@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { SmartSelect } from '../../components/SmartSelect'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listRecipes } from './api'
@@ -144,18 +145,14 @@ export default function RecipesPage() {
           </button>
         ))}
        </div>
-        <select
-          className="input !w-auto shrink-0 !py-2 text-sm"
-          aria-label="الترتيب"
+        <SmartSelect
+          compact
+          className="shrink-0"
+          ariaLabel="الترتيب"
           value={sort}
-          onChange={(e) => setSort(e.target.value as Sort)}
-        >
-          {SORTS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          options={SORTS.map((o) => ({ value: o.value, label: o.label }))}
+          onChange={(v) => setSort(v as Sort)}
+        />
         <Link to="/compare?type=recipes" className="btn-ghost shrink-0 !px-3" aria-label="مقارنة تركيبات">
           <Icon name="compare" size={16} />
         </Link>
