@@ -49,6 +49,10 @@ export interface RecipeWithIngredients extends Recipe {
 
 export type SampleStatus = 'planned' | 'fired' | 'reviewed'
 
+/** نوع العينة: جليز (بأساس شفاف/لميع/مط) أو تركيبة أخرى (إنجوب، لون، بدن...) */
+export type SampleKind = 'glaze' | 'other'
+export type GlazeBase = 'clear' | 'gloss' | 'matte'
+
 export interface Sample {
   id: string
   code: string
@@ -58,6 +62,10 @@ export interface Sample {
   firing_temp: number | null
   firing_date: string | null
   application_method: string | null
+  /** اختياريين عشان العينات القديمة (قبل migration 014) */
+  sample_kind?: SampleKind
+  glaze_base?: GlazeBase | null
+  other_kind?: string | null
   status: SampleStatus
   notes: string | null
   created_by: string | null
