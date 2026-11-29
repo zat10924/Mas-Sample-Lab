@@ -13,6 +13,8 @@ import { COLOR_OPTIONS, DEFECT_OPTIONS, FINISH_OPTIONS, parseResultCode } from '
 import { finalCodeOf } from '../../lib/stats'
 import { downloadCsv } from '../../lib/export'
 import { formatComponent } from '../../lib/units'
+import { SmartSelect } from '../../components/SmartSelect'
+import { KIND_FILTERS, kindLabel, matchesKindFilter } from '../../lib/sampleKind'
 import type { SampleListItem, SampleStatus } from '../../types/db'
 
 type Filter = 'all' | SampleStatus | 'clean' | 'defects'
@@ -36,6 +38,7 @@ const SORTS: { value: Sort; label: string }[] = [
 ]
 
 interface Advanced {
+  kind: string // '' = الكل، glaze، clear، gloss، matte، other
   recipe: string
   finish: string
   color: string
@@ -61,7 +64,7 @@ interface SavedPayload {
   search: string
 }
 
-const EMPTY_ADV: Advanced = { recipe: '', finish: '', color: '', defect: '', from: '', to: '', tempMin: '', tempMax: '' }
+const EMPTY_ADV: Advanced = { kind: '', recipe: '', finish: '', color: '', defect: '', from: '', to: '', tempMin: '', tempMax: '' }
 
 export default function SamplesPage() {
   const { canWrite } = useAuth()
@@ -119,6 +122,7 @@ export default function SamplesPage() {
         if (!pr) return false
         if (filter === 'clean' ? pr.defects.length > 0 : pr.defects.length === 0) return false
       } else if (filter !== 'all' && s.status !== filter) return false
+      if (!matchesKindFilter(s, adv.kind)) return false
       if (adv.recipe && s.recipe_id !== adv.recipe) return false
       const day = (s.firing_date ?? s.created_at).slice(0, 10)
       if (adv.from && day < adv.from) return false
@@ -139,6 +143,7 @@ export default function SamplesPage() {
         (s.recipe?.name ?? '').toLowerCase().includes(q) ||
         (s.recipe?.code ?? '').toLowerCase().includes(q) ||
         (s.body_type ?? '').toLowerCase().includes(q) ||
+        kindLabel(s).toLowerCase().includes(q) ||
         (s.application_method ?? '').toLowerCase().includes(q) ||
         (s.notes ?? '').toLowerCase().includes(q) ||
         s.components.some((c) => c.material.toLowerCase().includes(q))
@@ -174,9 +179,10 @@ export default function SamplesPage() {
 
   function exportFiltered() {
     downloadCsv(`mas-samples-filtered-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ['كود العينة', 'التركيبة', 'كود التركيبة', 'المكونات', 'البدن', 'الكمية كجم', 'الحرارة', 'تاريخ الحرق', 'الحالة', 'النتيجة'],
+      ['كود العينة', 'نوع العينة', 'التركيبة', 'كود التركيبة', 'المكونات', 'البدن', 'الكمية كجم', 'الحرارة', 'تاريخ الحرق', 'الحالة', 'النتيجة'],
       ...items.map((s) => [
         s.code,
+        kindLabel(s),
         s.recipe?.name ?? '',
         s.recipe?.code ?? '',
         s.components.map((c) => `${c.material} ${formatComponent(c.amount, c.unit, s.batch_kg)}`).join(' + '),
@@ -227,49 +233,63 @@ export default function SamplesPage() {
         <div className="card mb-3 space-y-3">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="col-span-2">
+              <label className="label">نوع العينة</label>
+              <SmartSelect
+                ariaLabel="نوع العينة"
+                value={adv.kind}
+                options={KIND_FILTERS.map((k) => ({ value: k.value, label: k.label }))}
+                onChange={(v) => setA({ kind: v })}
+              />
+            </div>
+            <div className="col-span-2">
               <label className="label">التركيبة</label>
-              <select className="input" value={adv.recipe} onChange={(e) => setA({ recipe: e.target.value })}>
-                <option value="">كل التركيبات</option>
-                {recipeOptions.map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              <SmartSelect
+                ariaLabel="التركيبة"
+                title="اختر التركيبة"
+                placeholder="كل التركيبات"
+                clearLabel="كل التركيبات"
+                searchable
+                recentKey="samples-filter-recipe"
+                value={adv.recipe}
+                options={recipeOptions.map(([id, label]) => ({ value: id, label }))}
+                onChange={(v) => setA({ recipe: v })}
+              />
             </div>
             <div>
               <label className="label">اللمعة</label>
-              <select className="input" value={adv.finish} onChange={(e) => setA({ finish: e.target.value })}>
-                <option value="">الكل</option>
-                {FINISH_OPTIONS.map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
+              <SmartSelect
+                ariaLabel="اللمعة"
+                placeholder="الكل"
+                clearLabel="الكل"
+                value={adv.finish}
+                options={FINISH_OPTIONS.map((f) => ({ value: f.value, label: f.label }))}
+                onChange={(v) => setA({ finish: v })}
+              />
             </div>
             <div>
               <label className="label">اللون</label>
-              <select className="input" value={adv.color} onChange={(e) => setA({ color: e.target.value })}>
-                <option value="">الكل</option>
-                {COLOR_OPTIONS.map((c) => (
-                  <option key={c.value} value={String(c.value)}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+              <SmartSelect
+                ariaLabel="اللون"
+                placeholder="الكل"
+                clearLabel="الكل"
+                value={adv.color}
+                options={COLOR_OPTIONS.map((c) => ({ value: String(c.value), label: c.label }))}
+                onChange={(v) => setA({ color: v })}
+              />
             </div>
             <div className="col-span-2">
               <label className="label">العيوب</label>
-              <select className="input" value={adv.defect} onChange={(e) => setA({ defect: e.target.value })}>
-                <option value="">الكل</option>
-                <option value="none">بدون عيوب</option>
-                {DEFECT_OPTIONS.map((d) => (
-                  <option key={d.value} value={d.value}>
-                    فيها {d.label}
-                  </option>
-                ))}
-              </select>
+              <SmartSelect
+                ariaLabel="العيوب"
+                placeholder="الكل"
+                clearLabel="الكل"
+                value={adv.defect}
+                options={[
+                  { value: 'none', label: 'بدون عيوب' },
+                  ...DEFECT_OPTIONS.map((d) => ({ value: d.value, label: `فيها ${d.label}` })),
+                ]}
+                onChange={(v) => setA({ defect: v })}
+              />
             </div>
             <div>
               <label className="label">من تاريخ</label>
@@ -318,18 +338,13 @@ export default function SamplesPage() {
               مسح الفلاتر
             </button>
             <span className="flex-1" />
-            <select
-              className="input !w-auto"
-              aria-label="الترتيب"
+            <SmartSelect
+              compact
+              ariaLabel="الترتيب"
               value={sort}
-              onChange={(e) => setSort(e.target.value as Sort)}
-            >
-              {SORTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+              options={SORTS.map((s) => ({ value: s.value, label: s.label }))}
+              onChange={(v) => setSort(v as Sort)}
+            />
           </div>
         </div>
       )}

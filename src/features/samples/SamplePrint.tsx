@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { baseNoun, kindLabel } from '../../lib/sampleKind'
 import PrintSheet from '../../components/PrintSheet'
 import QrCode from '../../components/QrCode'
 import { STATUS_LABELS } from '../../components/ui'
@@ -30,7 +31,7 @@ export default function SamplePrint({
   const weight = totalWeightGrams(components, s.batch_kg)
 
   return (
-    <PrintSheet docType="ورقة عينة جليز" code={s.code}>
+    <PrintSheet docType={s.sample_kind === 'other' ? 'ورقة عينة تركيبة' : 'ورقة عينة جليز'} code={s.code}>
       <div className="print-titlerow">
         <h1 className="print-title">{s.recipe ? `${s.recipe.name} (${s.recipe.code})` : 'عينة بمكونات مخصصة'}</h1>
         <div className="print-qr">
@@ -41,6 +42,10 @@ export default function SamplePrint({
 
       <div className="print-kv">
         <div>
+          <b>نوع العينة</b>
+          {kindLabel(s)}
+        </div>
+        <div>
           <b>الحالة</b>
           {STATUS_LABELS[s.status]}
         </div>
@@ -49,7 +54,7 @@ export default function SamplePrint({
           {new Date(s.created_at).toLocaleDateString('en-GB')}
         </div>
         <div>
-          <b>كمية الجليز الأساسي</b>
+          <b>كمية {baseNoun(s.sample_kind)}</b>
           {formatNumber(s.batch_kg, 3)} كجم
         </div>
         <div>

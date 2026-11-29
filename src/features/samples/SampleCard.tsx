@@ -6,6 +6,7 @@ import { StatusBadge } from '../../components/ui'
 import { Icon } from '../../components/Icon'
 import { finalCodeOf } from '../../lib/stats'
 import { componentsPreview, resultBadgeClass, sampleTone } from '../../lib/sampleView'
+import { kindLabel } from '../../lib/sampleKind'
 import type { SampleListItem } from '../../types/db'
 
 /** صورة العينة أعلى الكرت: بتتحمّل لما الكرت يظهر على الشاشة بس */
@@ -72,6 +73,7 @@ export default function SampleCard({ sample: s }: { sample: SampleListItem }) {
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2.5 text-xs text-faint">
+        <span className="badge bg-brand-50 text-brand-800">{kindLabel(s)}</span>
         <span>{new Date(s.firing_date ?? s.created_at).toLocaleDateString('en-GB')}</span>
         {s.firing_temp && <span className="font-semibold text-mute">{s.firing_temp}°م</span>}
         {s.application_method && <span>{s.application_method}</span>}

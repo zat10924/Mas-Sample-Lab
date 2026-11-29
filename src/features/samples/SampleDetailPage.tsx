@@ -12,6 +12,8 @@ import { Icon, type IconName } from '../../components/Icon'
 import { InlineSpinner } from '../../components/Loader'
 import { useToast } from '../../components/Toast'
 import { sampleFormUrl } from '../../lib/quickEntry'
+import { SmartSelect } from '../../components/SmartSelect'
+import { baseNoun, kindLabel } from '../../lib/sampleKind'
 import { currentPageUrl } from '../../lib/appUrl'
 import { listComponents } from './api'
 import { formatComponent, formatNumber, totalWeightGrams } from '../../lib/units'
@@ -156,7 +158,7 @@ export default function SampleDetailPage() {
           <ActionTile
             icon="copy"
             label="نسخ كعينة جديدة"
-            to={sampleFormUrl({ from: s.id, recipeId: s.recipe_id, kg: s.batch_kg, temp: s.firing_temp, method: s.application_method, body: s.body_type })}
+            to={sampleFormUrl({ from: s.id, recipeId: s.recipe_id, kg: s.batch_kg, temp: s.firing_temp, method: s.application_method, body: s.body_type, kind: s.sample_kind, base: s.glaze_base, otherKind: s.other_kind })}
           />
         )}
         {canWrite && (components.data?.length ?? 0) > 0 && (
@@ -179,23 +181,21 @@ export default function SampleDetailPage() {
                 الحالة
               </span>
               {canWrite ? (
-                <select
-                  className="rounded-lg border border-line bg-surface px-2 py-1 text-sm"
+                <SmartSelect
+                  compact
+                  ariaLabel="حالة العينة"
                   value={s.status}
-                  onChange={(e) => changeStatus.mutate(e.target.value as SampleStatus)}
-                >
-                  {(Object.keys(STATUS_LABELS) as SampleStatus[]).map((st) => (
-                    <option key={st} value={st}>
-                      {STATUS_LABELS[st]}
-                    </option>
-                  ))}
-                </select>
+                  disabled={changeStatus.isPending}
+                  options={(Object.keys(STATUS_LABELS) as SampleStatus[]).map((st) => ({ value: st, label: STATUS_LABELS[st] }))}
+                  onChange={(v) => changeStatus.mutate(v as SampleStatus)}
+                />
               ) : (
                 <StatusBadge status={s.status} />
               )}
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3">
-              <Row icon="weight" label="الجليز الأساسي" value={`${formatNumber(s.batch_kg, 3)} كجم`} />
+              <Row icon="flask" label="نوع العينة" value={kindLabel(s)} />
+              <Row icon="weight" label={baseNoun(s.sample_kind)} value={`${formatNumber(s.batch_kg, 3)} كجم`} />
               <Row icon="vase" label="نوع البدن" value={s.body_type} />
               <Row icon="thermometer" label="درجة الحرق" value={s.firing_temp ? `${s.firing_temp}°م` : null} />
               <Row icon="calendar" label="تاريخ الحرق" value={s.firing_date} />

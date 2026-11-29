@@ -2,7 +2,15 @@ import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { COMPONENT_UNITS, componentGrams, formatNumber, parseNumber, totalWeightGrams } from '../../lib/units'
 import { parseComponents } from '../../lib/quickEntry'
+import { ComboInput, SmartSelect } from '../../components/SmartSelect'
 import type { ComponentUnit } from '../../types/db'
+
+/** اقتراح مادة: كم مرة اتستخدمت، وآخر وحدة استُخدمت بيها */
+export interface MaterialSuggestion {
+  value: string
+  hint?: string
+  unit?: ComponentUnit
+}
 
 export interface ComponentRow {
   key: string
@@ -10,6 +18,8 @@ export interface ComponentRow {
   amount: string
   unit: ComponentUnit
 }
+
+const UNIT_OPTIONS = COMPONENT_UNITS.map((u) => ({ value: u.value as string, label: u.label }))
 
 export function newRow(partial: Partial<ComponentRow> = {}): ComponentRow {
   return { key: Math.random().toString(36).slice(2), material: '', amount: '', unit: 'g', ...partial }
@@ -20,13 +30,17 @@ interface Props {
   batchKg: number
   rows: ComponentRow[]
   onChange: (rows: ComponentRow[]) => void
-  suggestions: string[]
+  suggestions: MaterialSuggestion[]
+  /** «الجليز الأساسي» أو «الأساس» */
+  baseNoun: string
+  /** صف الأساس المقترح (جليز لميع 1 كجم) لو لسه ما اتضافش */
+  baseRow: { material: string; amountKg: number } | null
   recipes: { id: string; label: string }[]
   onLoadRecipe: (recipeId: string) => Promise<void>
 }
 
 /** محرّر مكونات العينة: لصق سريع + صفوف + تحميل من تركيبة */
-export default function ComponentsEditor({ batchKg, rows, onChange, suggestions, recipes, onLoadRecipe }: Props) {
+export default function ComponentsEditor({ batchKg, rows, onChange, suggestions, baseNoun, baseRow, recipes, onLoadRecipe }: Props) {
   const [paste, setPaste] = useState('')
   const [recipePick, setRecipePick] = useState('')
   const [loading, setLoading] = useState(false)
@@ -64,12 +78,6 @@ export default function ComponentsEditor({ batchKg, rows, onChange, suggestions,
 
   return (
     <div className="space-y-3">
-      <datalist id="component-material-list">
-        {suggestions.map((m) => (
-          <option key={m} value={m} />
-        ))}
-      </datalist>
-
       <div className="rounded-xl border border-dashed border-line bg-page p-3">
         <label className="label !mb-1.5">اكتب كل المكونات مرة واحدة</label>
         <textarea
@@ -94,13 +102,21 @@ export default function ComponentsEditor({ batchKg, rows, onChange, suggestions,
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-800">
                 {i + 1}
               </span>
-              <input
-                className="input !py-2"
-                list="component-material-list"
-                placeholder="اسم المكوّن (جليز شفاف، أكسيد نحاس...)"
-                value={r.material}
-                onChange={(e) => update(r.key, { material: e.target.value })}
-              />
+              <div className="min-w-0 flex-1">
+                <ComboInput
+                  className="!py-2"
+                  ariaLabel="اسم المكوّن"
+                  placeholder="اسم المكوّن (أكسيد نحاس، فريت...)"
+                  value={r.material}
+                  options={suggestions}
+                  onChange={(v) => update(r.key, { material: v })}
+                  onPick={(v) => {
+                    const u = suggestions.find((s) => s.value === v)?.unit
+                    // لو لسه ما كتبتش كمية: نختار الوحدة اللي بتستخدمها غالبًا مع المادة دي
+                    if (u && r.amount.trim() === '') update(r.key, { material: v, unit: u })
+                  }}
+                />
+              </div>
               <button
                 type="button"
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-faint hover:bg-red-50 hover:text-red-600"
@@ -123,25 +139,20 @@ export default function ComponentsEditor({ batchKg, rows, onChange, suggestions,
                   <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-sm font-bold text-brand-700">%</span>
                 )}
               </div>
-              <select
-                className="input !py-2"
+              <SmartSelect
+                className="!py-2"
+                ariaLabel="الوحدة"
                 value={r.unit}
-                onChange={(e) => update(r.key, { unit: e.target.value as ComponentUnit })}
-                aria-label="الوحدة"
-              >
-                {COMPONENT_UNITS.map((u) => (
-                  <option key={u.value} value={u.value}>
-                    {u.label}
-                  </option>
-                ))}
-              </select>
+                options={UNIT_OPTIONS}
+                onChange={(v) => update(r.key, { unit: v as ComponentUnit })}
+              />
             </div>
             {r.unit === 'percent' && (
               <p className="mt-1.5 ps-8 text-xs text-mute">
                 {(() => {
                   const g = componentGrams({ amount: parseNumber(r.amount) ?? 0, unit: 'percent' }, batchKg)
-                  if (g === null) return 'اكتب كمية الجليز الأساسي عشان نحسب الوزن'
-                  return parseNumber(r.amount) === null ? `النسبة من ${formatNumber(batchKg, 3)} كجم جليز أساسي` : `= ${formatNumber(g)} جم من ${formatNumber(batchKg, 3)} كجم جليز أساسي`
+                  if (g === null) return `اكتب كمية ${baseNoun} عشان نحسب الوزن`
+                  return parseNumber(r.amount) === null ? `النسبة من ${formatNumber(batchKg, 3)} كجم (${baseNoun})` : `= ${formatNumber(g)} جم من ${formatNumber(batchKg, 3)} كجم (${baseNoun})`
                 })()}
               </p>
             )}
@@ -149,6 +160,22 @@ export default function ComponentsEditor({ batchKg, rows, onChange, suggestions,
         ))}
         {rows.length === 0 && <div className="py-4 text-center text-sm text-faint">لسه ما ضفتش مكونات</div>}
       </div>
+
+      {baseRow && !rows.some((r) => r.material.trim() === baseRow.material) && (
+        <button
+          type="button"
+          className="pop-in flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-brand-700/40 bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-800 hover:bg-brand-100"
+          onClick={() =>
+            onChange([
+              newRow({ material: baseRow.material, amount: String(Number(baseRow.amountKg.toFixed(3))), unit: 'kg' }),
+              ...(rows.length === 1 && rows[0].material === '' && rows[0].amount === '' ? [] : rows),
+            ])
+          }
+        >
+          <Icon name="plus" size={16} />
+          ضيف الأساس: {baseRow.material} {formatNumber(baseRow.amountKg, 3)} كجم
+        </button>
+      )}
 
       <button type="button" className="btn-secondary w-full" onClick={() => onChange([...rows, newRow()])}>
         <Icon name="plus" size={16} />
@@ -168,25 +195,25 @@ export default function ComponentsEditor({ batchKg, rows, onChange, suggestions,
 
       {hasPercent && (
         <p className="rounded-xl bg-tint px-3 py-2 text-xs text-mute">
-          النسبة المئوية بتتحسب من <b>كمية الجليز الأساسي</b> ({batchKg > 0 ? `${formatNumber(batchKg, 3)} كجم` : 'لسه ما اتكتبتش'}). مجموع النسب: <b className="tabular-nums">{formatNumber(percentSum, 3)}%</b>
+          النسبة المئوية بتتحسب من <b>كمية {baseNoun}</b> ({batchKg > 0 ? `${formatNumber(batchKg, 3)} كجم` : 'لسه ما اتكتبتش'}). مجموع النسب: <b className="tabular-nums">{formatNumber(percentSum, 3)}%</b>
         </p>
       )}
 
       {recipes.length > 0 && (
         <div className="flex items-center gap-2">
-          <select
-            className="input !py-2 text-sm"
-            value={recipePick}
-            onChange={(e) => setRecipePick(e.target.value)}
-            aria-label="تحميل مكونات من تركيبة"
-          >
-            <option value="">أو حمّل المكونات من تركيبة...</option>
-            {recipes.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+          <div className="min-w-0 flex-1">
+            <SmartSelect
+              className="!py-2 text-sm"
+              ariaLabel="تحميل مكونات من تركيبة"
+              title="اختر تركيبة لتحميل مكوناتها"
+              placeholder="أو حمّل المكونات من تركيبة..."
+              searchable
+              recentKey="sample-load-recipe"
+              value={recipePick}
+              options={recipes.map((r) => ({ value: r.id, label: r.label }))}
+              onChange={setRecipePick}
+            />
+          </div>
           <button type="button" className="btn-secondary shrink-0 !px-3 !py-2" onClick={loadRecipe} disabled={!recipePick || loading}>
             {loading ? '...' : 'تحميل'}
           </button>

@@ -7,6 +7,8 @@ import type {
   ColorMatch,
   ComponentUnit,
   Finish,
+  GlazeBase,
+  SampleKind,
   SampleComponent,
   SampleDetail,
   SampleListItem,
@@ -103,18 +105,44 @@ export interface SampleInput {
   firing_date: string | null
   application_method: string | null
   notes: string | null
+  sample_kind: SampleKind
+  glaze_base: GlazeBase | null
+  other_kind: string | null
 }
 
+/** أعمدة نوع العينة (migration 014) لسه ما اتعملتش في Supabase */
+function isMissingKindColumns(error: { message?: string; code?: string } | null): boolean {
+  if (!error) return false
+  const m = (error.message ?? '').toLowerCase()
+  return error.code === 'PGRST204' || error.code === '42703' || m.includes('sample_kind') || m.includes('glaze_base') || m.includes('other_kind')
+}
+
+const KIND_MIGRATION_MSG = 'نوع العينة (جليز / تركيبة أخرى) محتاج تشغّل ملف 014_sample_kind.sql في Supabase الأول'
+
 export async function saveSample(id: string | null, input: SampleInput): Promise<string> {
+  // لو العمود لسه ما اتعملش: العينة الجليز العادية (من غير نوع محدد) تتحفظ زي الأول، وغير كده نوضّح المطلوب
+  const needsKind = input.sample_kind !== 'glaze' || input.glaze_base !== null
+  const { sample_kind: _k, glaze_base: _g, other_kind: _o, ...legacy } = input
+  void _k
+  void _g
+  void _o
   if (id) {
     const { error } = await supabase.from('lab_samples').update(input).eq('id', id)
-    if (error) throw error
+    if (!error) return id
+    if (!isMissingKindColumns(error)) throw error
+    if (needsKind) throw new Error(KIND_MIGRATION_MSG)
+    const retry = await supabase.from('lab_samples').update(legacy).eq('id', id)
+    if (retry.error) throw retry.error
     return id
   }
   // الكود MAS-2026-0001 يتولد تلقائيًا من قاعدة البيانات
-  const { data, error } = await supabase.from('lab_samples').insert(input).select('id').single()
-  if (error) throw error
-  return (data as { id: string }).id
+  const first = await supabase.from('lab_samples').insert(input).select('id').single()
+  if (!first.error) return (first.data as { id: string }).id
+  if (!isMissingKindColumns(first.error)) throw first.error
+  if (needsKind) throw new Error(KIND_MIGRATION_MSG)
+  const retry = await supabase.from('lab_samples').insert(legacy).select('id').single()
+  if (retry.error) throw retry.error
+  return (retry.data as { id: string }).id
 }
 
 export async function updateSampleStatus(id: string, status: SampleStatus): Promise<void> {
