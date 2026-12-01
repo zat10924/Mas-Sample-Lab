@@ -173,7 +173,7 @@ export default function RecipesPage() {
         </p>
       )}
 
-      <div className="stagger grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+      <div className="stagger grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {items.map((r) => (
           <Link key={r.id} to={`/recipes/${r.id}`} className="pro-card">
             <span className={`absolute inset-y-0 start-0 w-1.5 ${RECIPE_BAR[r.type]}`} aria-hidden="true" />
