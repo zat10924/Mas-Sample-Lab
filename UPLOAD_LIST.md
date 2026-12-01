@@ -29,3 +29,11 @@
 - معدّل: src/index.css (إضافة في آخر الملف فقط: قسم kb-lux، لا يغيّر أي قاعدة قديمة)
 - معدّل: src/features/knowledge/KnowledgePage.tsx, ChapterPage.tsx, ExperiencesPage.tsx
 - معدّل: src/features/assistant/AssistantPage.tsx
+
+## بحث التركيبات الذكي والمرتب
+- جديد: src/features/recipes/recipeSearch.tsx (تطبيع عربي، تصحيح أخطاء الكتابة، ترتيب حسب الملاءمة، إبراز الكلمات)
+- معدّل: src/features/recipes/RecipesPage.tsx (عدّاد النتائج، حالة فارغة تقترح البحث في المعرفة)
+لا تغيير في قاعدة البيانات لهذا التحديث.
+
+## المظهر المستقبلي (تحديث كامل للبرنامج)
+- معدّل: src/index.css (إضافة في آخر الملف فقط، قسم "طبقة المظهر المستقبلي"). للتراجع: احذف هذا القسم.

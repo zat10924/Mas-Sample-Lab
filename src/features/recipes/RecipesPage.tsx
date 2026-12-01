@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { SmartSelect } from '../../components/SmartSelect'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { highlight, scoreRecipe, tokenize } from './recipeSearch'
 import { listRecipes } from './api'
 import { useAuth } from '../auth/AuthProvider'
 import { Empty, ErrorBox, ListSkeleton, PageTitle, SearchBox } from '../../components/ui'
@@ -14,7 +14,6 @@ import { finalCodeOf } from '../../lib/stats'
 import { parseResultCode } from '../../lib/codes'
 import type { SampleListItem } from '../../types/db'
 import { RECIPE_TYPE_LABELS } from '../../lib/codes'
-import { searchRecipes } from '../../lib/recipeSearch'
 
 type Filter = 'all' | 'glaze_color' | 'matte_white' | 'other' | 'fav' | `col:${string}`
 type Sort = 'code' | 'name' | 'ingredients'
@@ -36,6 +35,7 @@ export default function RecipesPage() {
   const { canWrite } = useAuth()
   const { data, isLoading, error } = useQuery({ queryKey: ['recipes'], queryFn: listRecipes })
   const [search, setSearch] = useState('')
+  const tokens = tokenize(search)
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('code')
   const favorites = useFavorites()
@@ -53,25 +53,19 @@ export default function RecipesPage() {
     return m
   }, [samples.data])
 
-  const { items, reasons, relaxed, excluded } = useMemo(() => {
-    const q = search.trim()
+  const items = useMemo(() => {
     const list = (data ?? []).filter((r) => {
       if (filter === 'glaze_color' && r.type !== 'glaze_color') return false
       if (filter === 'matte_white' && r.type !== 'matte' && r.type !== 'white') return false
       if (filter === 'other' && ['glaze_color', 'matte', 'white'].includes(r.type)) return false
       if (filter === 'fav' && !favorites.has(r.id)) return false
       if (filter.startsWith('col:') && collections.map[r.id] !== filter.slice(4)) return false
-      return true
+      return scoreRecipe(r, tokens, collections.map[r.id]) !== null
     })
-    // بحث ذكي: يتجاهل الهمزات ويتحمّل الغلط ويفهم المرادفات والخامات والنفي، ويرتّب بالأقرب
-    if (q) {
-      const res = searchRecipes(list, q)
-      return {
-        items: res.hits.map((h) => h.item),
-        reasons: new Map<string, string[]>(res.hits.map((h): [string, string[]] => [h.item.id, h.reasons])),
-        relaxed: res.relaxed,
-        excluded: res.excluded,
-      }
+    // عند البحث: الأكثر ملاءمة أولًا (الكود الدقيق ثم الاسم ثم الخامات)، وإلا: الترتيب المختار مع المفضلة أولًا
+    if (tokens.length > 0) {
+      const score = (r: (typeof list)[number]) => scoreRecipe(r, tokens, collections.map[r.id]) ?? 0
+      return [...list].sort((a, b) => score(b) - score(a) || a.code.localeCompare(b.code))
     }
     const sorted = [...list].sort((a, b) => {
       if (sort === 'name') return a.name.localeCompare(b.name, 'ar')
@@ -79,12 +73,7 @@ export default function RecipesPage() {
       return a.code.localeCompare(b.code)
     })
     // المفضّلة في أول القائمة
-    return {
-      items: [...sorted.filter((r) => favorites.has(r.id)), ...sorted.filter((r) => !favorites.has(r.id))],
-      reasons: new Map<string, string[]>(),
-      relaxed: false,
-      excluded: [] as string[],
-    }
+    return [...sorted.filter((r) => favorites.has(r.id)), ...sorted.filter((r) => !favorites.has(r.id))]
   }, [data, search, filter, sort, favorites.ids, collections.map]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -102,7 +91,7 @@ export default function RecipesPage() {
         }
       />
 
-      <SearchBox className="mb-3 lg:max-w-md" placeholder="اكتب زي ما تقول: جليز أخضر فاتح، اللي فيها كوبلت، مط بدون فريت..." value={search} onChange={setSearch} />
+      <SearchBox className="mb-3 lg:max-w-md" placeholder="ابحث بالاسم أو الكود أو اسم خامة..." value={search} onChange={setSearch} />
 
       <div className="mb-4 flex items-center gap-2">
        <div className="flex flex-1 gap-2 overflow-x-auto pb-1">
@@ -145,14 +134,18 @@ export default function RecipesPage() {
           </button>
         ))}
        </div>
-        <SmartSelect
-          compact
-          className="shrink-0"
-          ariaLabel="الترتيب"
+        <select
+          className="input !w-auto shrink-0 !py-2 text-sm"
+          aria-label="الترتيب"
           value={sort}
-          options={SORTS.map((o) => ({ value: o.value, label: o.label }))}
-          onChange={(v) => setSort(v as Sort)}
-        />
+          onChange={(e) => setSort(e.target.value as Sort)}
+        >
+          {SORTS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
         <Link to="/compare?type=recipes" className="btn-ghost shrink-0 !px-3" aria-label="مقارنة تركيبات">
           <Icon name="compare" size={16} />
         </Link>
@@ -160,15 +153,27 @@ export default function RecipesPage() {
 
       {isLoading && <ListSkeleton />}
       {error && <ErrorBox error={error} />}
-      {!isLoading && !error && items.length === 0 && <Empty text="مفيش تركيبات مطابقة. جرّب كلمة أبسط، أو اسم الخامة أو اللون بس." />}
-      {search.trim() && items.length > 0 && (relaxed || excluded.length > 0) && (
-        <p className="mb-3 rounded-xl bg-tint px-3 py-2 text-xs leading-relaxed text-mute">
-          {relaxed && 'مفيش تركيبة بتطابق كل كلماتك، دي أقرب النتائج. '}
-          {excluded.length > 0 && `مستبعد: ${excluded.join('، ')}`}
+      {!isLoading && !error && items.length === 0 && (
+        <div className="card space-y-3 text-center">
+          <div className="text-sm font-bold text-ink">لم نجد تركيبة تطابق «{search.trim()}»</div>
+          <p className="text-xs leading-relaxed text-faint">
+            جرّب اسم الخامة بدل الاسم الكامل، أو حرفًا أقل، أو ابحث في المعرفة عن المصطلح.
+          </p>
+          {search.trim() && (
+            <Link to={`/knowledge?q=${encodeURIComponent(search.trim())}`} className="btn-secondary inline-flex">
+              ابحث عنها في المعرفة
+            </Link>
+          )}
+        </div>
+      )}
+
+      {search.trim() && !isLoading && (
+        <p className="mb-2 text-xs text-faint">
+          {items.length} نتيجة لـ «{search.trim()}»{items.length === 0 ? '' : ' — مرتبة حسب الأكثر ملاءمة'}
         </p>
       )}
 
-      <div className="stagger grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="stagger grid gap-3 md:grid-cols-2 xl:grid-cols-3"
         {items.map((r) => (
           <Link key={r.id} to={`/recipes/${r.id}`} className="pro-card">
             <span className={`absolute inset-y-0 start-0 w-1.5 ${RECIPE_BAR[r.type]}`} aria-hidden="true" />
@@ -178,7 +183,7 @@ export default function RecipesPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-base font-extrabold text-ink">{r.name}</span>
+                  <span className="truncate text-base font-extrabold text-ink">{highlight(r.name, tokens)}</span>
                   <span dir="ltr" className="badge shrink-0 bg-brand-50 text-brand-800">
                     {r.code}
                   </span>
@@ -219,9 +224,6 @@ export default function RecipesPage() {
                 </div>
               </div>
             </div>
-            {(reasons.get(r.id)?.length ?? 0) > 0 && (
-              <div className="mt-2 text-xs font-bold text-violet-800">تطابق: {(reasons.get(r.id) ?? []).slice(0, 2).join(' · ')}</div>
-            )}
             {r.ingredients.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-2.5">
                 {r.ingredients.slice(0, 4).map((i) => (
