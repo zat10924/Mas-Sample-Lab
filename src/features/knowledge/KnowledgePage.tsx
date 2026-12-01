@@ -30,15 +30,18 @@ export default function KnowledgePage() {
   const stats = useQuery({ queryKey: ['kb-stats'], queryFn: kbStats })
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="kb-lux mx-auto max-w-3xl space-y-4">
       <PageTitle icon="layers" title="المعرفة" subtitle="الموسوعة العلمية وتجارب المصنع والخبرات المعتمدة" />
 
-      <div className="grid grid-cols-4 gap-2 rounded-2xl border border-line bg-tint p-2">
-        <Stat n={stats.data?.chapters} label="فصل" />
-        <Stat n={stats.data?.chunks} label="مقطع" />
-        <Stat n={stats.data?.terms} label="مصطلح" />
-        <Stat n={stats.data?.approved} label="خبرة معتمدة" />
-      </div>
+      <section className="rounded-2xl border border-line bg-tint p-3">
+        <div className="mb-2 text-[11px] font-bold tracking-wide text-faint">محتوى قاعدة المعرفة</div>
+        <div className="grid grid-cols-4 gap-2">
+          <Stat n={stats.data?.chapters} label="فصل" />
+          <Stat n={stats.data?.chunks} label="مقطع" />
+          <Stat n={stats.data?.terms} label="مصطلح" />
+          <Stat n={stats.data?.approved} label="خبرة معتمدة" />
+        </div>
+      </section>
 
       <KnowledgeSearch initialQuery={params.get('q') ?? ''} />
 
@@ -52,7 +55,7 @@ export default function KnowledgePage() {
       </div>
 
       <div>
-        <div className="mb-1.5 text-xs font-bold text-faint">عيوب الجليز الشائعة</div>
+        <div className="mb-2 text-[11px] font-bold tracking-wide text-faint">عيوب الجليز الشائعة: ابحث بالاسم الإنجليزي أو العربي</div>
         <div className="flex flex-wrap gap-1.5">
           {DEFECT_CHIPS.map((d) => (
             <Link key={d.label} to={`/assistant?q=${encodeURIComponent(d.q)}`} className="chip">{d.label}</Link>
@@ -60,7 +63,7 @@ export default function KnowledgePage() {
         </div>
       </div>
 
-      <h2 className="pt-1 text-sm font-bold text-ink">تصفح أبواب الموسوعة</h2>
+      <div className="flex items-center justify-between pt-1"><h2 className="text-base font-bold text-ink">تصفح أبواب الموسوعة</h2><span className="text-[11px] text-faint">16 بابًا</span></div>
       {(cats.isLoading || chapters.isLoading) && <Spinner compact />}
       {(cats.error || chapters.error) && <ErrorBox error={cats.error ?? chapters.error} />}
       <div className="space-y-2">

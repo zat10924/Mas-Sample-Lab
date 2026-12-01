@@ -16,3 +16,16 @@
 
 لا تحتاج تعديل: package.json ولا أي ملف آخر.
 ملفات supabase/migrations هنا للتوثيق فقط؛ تشغيلها يتم من SQL Editor (لا يعمل نشر GitHub على قاعدة البيانات).
+
+## تحديث البحث الذكي (تصحيح الأخطاء الإملائية)
+- جديد: supabase/migrations/014_kb_fuzzy.sql (شغّله في SQL Editor بعد 009)
+- معدّل: src/features/knowledge/api.ts
+- معدّل: src/features/knowledge/KnowledgeSearch.tsx
+
+## تحسين الشكل (صفحة المعرفة)
+- معدّل: src/features/knowledge/KnowledgePage.tsx
+
+## المظهر الداكن الفاخر (صفحات المعرفة والمساعد فقط)
+- معدّل: src/index.css (إضافة في آخر الملف فقط: قسم kb-lux، لا يغيّر أي قاعدة قديمة)
+- معدّل: src/features/knowledge/KnowledgePage.tsx, ChapterPage.tsx, ExperiencesPage.tsx
+- معدّل: src/features/assistant/AssistantPage.tsx

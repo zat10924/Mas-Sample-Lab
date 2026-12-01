@@ -24,7 +24,7 @@ export default function ExperiencesPage() {
   function onSubmit(e: FormEvent) { e.preventDefault(); if (title.trim()) create.mutate() }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
+    <div className="kb-lux mx-auto max-w-3xl space-y-3">
       <PageTitle icon="shield" title="الخبرات المعتمدة" subtitle="لا تُعتمد أي خبرة تلقائيًا" />
       <div className="card text-xs text-faint">
         صاحب الاعتماد: {approvers.data?.length ? approvers.data.join('، ') : 'لم يُعيَّن بعد (لا يمكن اعتماد أي خبرة حاليًا)'}

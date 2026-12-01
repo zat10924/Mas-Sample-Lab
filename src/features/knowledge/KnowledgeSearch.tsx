@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { SmartSelect } from '../../components/SmartSelect'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Icon } from '../../components/Icon'
 import MicButton from '../../components/MicButton'
 import { Empty, ErrorBox, ListSkeleton } from '../../components/ui'
-import { askKb, listCategories, searchKb, type Confidence, type KbResult } from './api'
+import { askKb, correctKb, listCategories, searchKb, type Confidence, type KbResult } from './api'
 import ResultCard, { ConfidenceMeter } from './ResultCard'
 
 const SUGGESTIONS = ['Crazing', 'ثقوب الدبوس', 'سبب القلب الأسود', 'امتصاص الماء', 'الصدمة الحرارية', 'توافق الجسم والجليز']
@@ -43,6 +42,7 @@ export default function KnowledgeSearch({ initialQuery = '', compact = false, on
   const [smart, setSmart] = useState<boolean>(readSmart)
   const started = useRef(false)
   const askedFor = useRef('')
+  const [fixedFrom, setFixedFrom] = useState<string | null>(null)
 
   useEffect(() => {
     if (initialQuery && !started.current) {
@@ -59,6 +59,22 @@ export default function KnowledgeSearch({ initialQuery = '', compact = false, on
     enabled: submitted.length >= 2,
   })
   const ask = useMutation({ mutationFn: (q: string) => askKb(q) })
+
+  // لا توجد نتائج؟ نصحّح الكلمات المكتوبة بخطأ ونعرض نتائج الصياغة الصحيحة مع التنبيه
+  useEffect(() => {
+    if (!results.isSuccess || (results.data?.length ?? 0) > 0 || fixedFrom !== null || submitted.length < 2) return
+    let cancelled = false
+    correctKb(submitted)
+      .then((c) => {
+        if (!cancelled && c.trim() && c.trim() !== submitted) {
+          setFixedFrom(submitted)
+          setInput(c)
+          setSubmitted(c)
+        }
+      })
+      .catch(() => { /* التصحيح اختياري */ })
+    return () => { cancelled = true }
+  }, [results.isSuccess, results.data, submitted, fixedFrom])
 
   // الرد الذكي التلقائي (لو المستخدم فعّله): مرة واحدة لكل سؤال بعد ظهور نتائج
   useEffect(() => {
@@ -79,6 +95,7 @@ export default function KnowledgeSearch({ initialQuery = '', compact = false, on
     if (v.length < 2) return
     ask.reset()
     askedFor.current = ''
+    setFixedFrom(null)
     setTab('all')
     setInput(v)
     setSubmitted(v)
@@ -148,14 +165,20 @@ export default function KnowledgeSearch({ initialQuery = '', compact = false, on
             </button>
           ))}
           {!compact && cats.data && (
-            <SmartSelect compact ariaLabel="الباب" title="اختر الباب" placeholder="كل الأبواب" clearLabel="كل الأبواب"
-              searchable recentKey="kb-category" value={category === null ? '' : String(category)}
-              options={cats.data.map((c) => ({ value: String(c.id), label: c.name_ar }))}
-              onChange={(v) => setCategory(v ? Number(v) : null)} />
+            <select className="input !w-auto !py-1 text-xs" value={category ?? ''} aria-label="الباب"
+              onChange={(e) => setCategory(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">كل الأبواب</option>
+              {cats.data.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
+            </select>
           )}
         </div>
       )}
 
+      {fixedFrom && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          لم نجد نتائج لـ «{fixedFrom}»، فعرضنا نتائج «{submitted}». إن لم تكن هذه قصدك فاكتب الكلمة بشكل آخر.
+        </p>
+      )}
       {results.isLoading && <ListSkeleton count={3} />}
       {results.error && <ErrorBox error={results.error} />}
 

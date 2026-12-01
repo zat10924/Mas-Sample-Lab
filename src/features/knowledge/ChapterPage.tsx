@@ -34,7 +34,7 @@ export default function ChapterPage() {
   const { chapter, chunks } = q.data
   const doc = chapter.lab_kb_documents
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
+    <div className="kb-lux mx-auto max-w-3xl space-y-3">
       <PageTitle icon="layers" title={`${chapter.chapter_no ? `الفصل ${chapter.chapter_no}: ` : ''}${chapter.title}`}
         subtitle={chapter.lab_kb_categories?.name_ar ?? undefined} />
       <div className="card text-xs text-faint">

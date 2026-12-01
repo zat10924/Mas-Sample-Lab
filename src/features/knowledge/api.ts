@@ -206,3 +206,10 @@ export async function kbStats(): Promise<{ chapters: number; chunks: number; ter
   ])
   return { chapters: ch.count ?? 0, chunks: ck.count ?? 0, terms: tm.count ?? 0, approved: ex.count ?? 0 }
 }
+
+/** يقترح تصحيحًا إملائيًا للسؤال (يرجع نفس النص إن لم يلزم) */
+export async function correctKb(q: string): Promise<string> {
+  const { data, error } = await supabase.rpc('lab_kb_correct', { p_query: q })
+  if (error) throw error
+  return typeof data === 'string' && data.trim() ? data : q
+}
